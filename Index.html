@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>Jam Control — Phone</title>
+<!-- Simple, responsive style -->
+<style>
+  :root{
+    --bg:#0f1115; --card:#14171b; --accent:#1db954; --muted:#9aa0a6; --glass: rgba(255,255,255,0.03);
+    color-scheme: dark;
+  }
+  html,body{height:100%; margin:0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial;}
+  body{background:linear-gradient(180deg,#060708 0%, #0c0e10 100%); color:#e6eef1; display:flex; align-items:center; justify-content:center; padding:18px;}
+  .wrap{width:100%; max-width:980px;}
+  header{display:flex; gap:12px; align-items:center; margin-bottom:12px}
+  h1{font-size:18px; margin:0}
+  .grid{display:grid; grid-template-columns: 1fr; gap:12px;}
+  @media(min-width:700px){ .grid{grid-template-columns: 360px 1fr} header{justify-content:space-between} }
+  .card{background:var(--card); border-radius:12px; padding:12px; box-shadow: 0 6px 18px rgba(0,0,0,0.6);}
+  .row{display:flex; gap:8px; align-items:center;}
+  button{background:var(--glass); border:1px solid rgba(255,255,255,0.04); color:inherit; padding:10px 12px; border-radius:10px;}
+  .btn-green{background:linear-gradient(180deg,var(--accent), #179b45); color:#001; font-weight:700;}
+  .controls{display:flex; gap:8px; flex-wrap:wrap;}
+  input[type=range]{width:100%}
+  label{font-size:12px; color:var(--muted);}
+  .big{font-size:24px; font-weight:700}
+  .small{font-size:13px; color:var(--muted)}
+  .pill{display:inline-block; padding:6px 10px; border-radius:999px; background:rgba(255,255,255,0.03);}
+  .status{font-size:12px; color:var(--muted); margin-top:6px}
+  .effect-toggle{display:flex; gap:8px; align-items:center; margin-top:8px}
+  .meter{height:6px; background:rgba(255,255,255,0.05); border-radius:4px; overflow:hidden}
+  .meter > i{display:block; height:100%; width:0%; background:linear-gradient(90deg,#ffd54a,#ff7043)}
+  footer{font-size:12px; color:var(--muted); margin-top:12px}
+  .kbd{background:#071018; padding:4px 8px; border-radius:6px; font-size:12px}
+  .preset{display:flex; gap:8px; margin-top:8px; flex-wrap:wrap}
+  .preset button{padding:8px 10px}
+  .controls-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Jam Control — Phone</h1>
+      <div class="small">Designed for Spotify + tube amp + RC-3 / pedals</div>
+    </div>
+    <div class="pill small">iPhone mode</div>
+  </header>
+
+  <div class="grid">
+    <!-- Left column: device & session controls -->
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <div>
+          <div class="small">Spotify Token</div>
+          <input id="spotifyToken" style="width:100%; margin-top:6px; border-radius:8px; padding:8px; background:#0b0d0f; border:1px solid rgba(255,255,255,0.03); color:inherit;" placeholder="Paste Spotify access token here (expires)"/>
+          <div class="status">Tip: generate a token in Spotify Developer Console or from your own app (use PKCE in production).</div>
+        </div>
+        <div style="width:120px">
+          <div class="small">Active Device</div>
+          <select id="deviceSelect" style="width:100%; margin-top:6px; border-radius:8px; padding:8px; background:#0b0d0f; border:1px solid rgba(255,255,255,0.03)"><option>— none —</option></select>
+          <div class="small status" id="deviceStatus">No device connected</div>
+        </div>
+      </div>
+
+      <hr style="margin:12px 0; border:0; height:1px; background:rgba(255,255,255,0.02)">
+
+      <div>
+        <div class="row">
+          <div class="big" id="trackTitle">— Not playing —</div>
+          <div class="small" id="trackArtist"></div>
+        </div>
+
+        <div style="margin-top:8px" class="controls">
+          <button onclick="prevTrack()">⏮︎ Prev</button>
+          <button onclick="playPause()" id="playBtn" class="btn-green">▶ Play / Pause</button>
+          <button onclick="nextTrack()">⏭︎ Next</button>
+          <button onclick="transferPlayback()" title="Transfer playback to this app">🔁 Transfer</button>
+        </div>
+
+        <div style="margin-top:10px">
+          <label>Volume</label>
+          <input type="range" id="volume" min="0" max="100" step="1" value="80" onchange="setVolume(this.value)" />
+        </div>
+
+        <div style="margin-top:10px" class="controls-grid">
+          <div>
+            <label>Loop controls</label>
+            <div class="row" style="margin-top:6px">
+              <button onclick="setLoopIn()">Set In</button>
+              <button onclick="setLoopOut()">Set Out</button>
+              <button onclick="toggleLoop()" id="loopBtn">Loop Off</button>
+              <button onclick="clearLoop()">Clear</button>
+            </div>
+            <div class="small status" id="loopInfo">Loop: none</div>
+          </div>
+
+          <div>
+            <label>Record / Session</label>
+            <div class="row" style="margin-top:6px">
+              <button onclick="startStopRecord()" id="recBtn">● Record</button>
+              <button onclick="downloadLast()">⬇ Download</button>
+              <button onclick="toggleMetronome()" id="metroBtn">Metronome Off</button>
+            </div>
+            <div class="small status" id="recStatus">Not recording</div>
+          </div>
+        </div>
+
+        <hr style="margin:12px 0; border:0; height:1px; background:rgba(255,255,255,0.02)">
+
+        <div>
+          <label>Tempo: <span id="tempoVal">100</span> BPM</label>
+          <input type="range" id="tempo" min="40" max="220" value="100" onchange="setTempo(this.value)" />
+        </div>
+
+        <div style="margin-top:8px">
+          <label>Key shift (for reference only — Spotify cannot pitch-shift)</label>
+          <div class="small">This affects only local recordings / playback via WebAudio.</div>
+          <input type="range" id="pitch" min="-5" max="5" value="0" onchange="setPitch(this.value)" />
+        </div>
+
+      </div>
+
+      <div style="margin-top:10px">
+        <label>Presets</label>
+        <div class="preset" id="presetList">
+          <button onclick="loadPreset(0)">Clean</button>
+          <button onclick="loadPreset(1)">Crunch</button>
+          <button onclick="loadPreset(2)">Lead</button>
+          <button onclick="savePreset()">Save</button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Right column: effects, midi, advanced -->
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div><div class="small">Effects (local)</div><div class="small">Apply to mic / interface input only</div></div>
+        <div class="small">Input meter</div>
+      </div>
+
+      <div style="margin-top:8px">
+        <div class="effect-toggle">
+          <label><input type="checkbox" id="fxDist" onchange="updateEffects()"> Distortion</label>
+          <label><input type="checkbox" id="fxDelay" onchange="updateEffects()"> Delay</label>
+          <label><input type="checkbox" id="fxWah" onchange="updateEffects()"> Wah (auto)</label>
+        </div>
+
+        <div style="margin-top:8px">
+          <label>Distortion amount</label>
+          <input type="range" id="distAmt" min="0" max="1" step="0.01" value="0.4" onchange="updateEffects()"/>
+        </div>
+
+        <div style="margin-top:8px">
+          <label>Delay time (ms)</label>
+          <input type="range" id="delayTime" min="50" max="800" step="10" value="280" onchange="updateEffects()"/>
+        </div>
+
+        <div style="margin-top:8px">
+          <label>Wah speed</label>
+          <input type="range" id="wahSpeed" min="0.1" max="5" step="0.1" value="1" onchange="updateEffects()"/>
+        </div>
+
+        <div style="margin-top:12px">
+          <div class="meter"><i id="meterFill"></i></div>
+        </div>
+      </div>
+
+      <hr style="margin:12px 0; border:0; height:1px; background:rgba(255,255,255,0.02)">
+
+      <div>
+        <div class="small">MIDI Out (WebMIDI)</div>
+        <div style="margin-top:8px" class="row">
+          <button onclick="initMIDI()">Enable MIDI</button>
+          <select id="midiOuts" style="flex:1"></select>
+        </div>
+        <div class="small status" id="midiStatus">MIDI not enabled</div>
+        <div style="margin-top:8px" class="row">
+          <button onclick="sendMidiLoopIn()">MIDI: Loop In</button>
+          <button onclick="sendMidiLoopOut()">MIDI: Loop Out</button>
+          <button onclick="sendMidiRecord()">MIDI: Record</button>
+        </div>
+      </div>
+
+      <hr style="margin:12px 0; border:0; height:1px; background:rgba(255,255,255,0.02)">
+
+      <div>
+        <div class="small">Inspiration Mode</div>
+        <div class="row" style="margin-top:8px">
+          <button onclick="shufflePlay()">Shuffle Saved Playlist</button>
+          <button onclick="randomCue()">Random Cue</button>
+        </div>
+      </div>
+
+      <footer>
+        Note: For full Spotify control (transfer playback / metadata) paste a valid Spotify access token. Physical pedal control requires MIDI-capable gear or dedicated hardware interface.
+      </footer>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================
+   Minimal Jam Control App
+   - Spotify controls via Web API using user-provided token
+   - Local recording & basic WebAudio effects for mic input
+   - MIDI output template (WebMIDI)
+   - Loop in/out timer logic
+   ========================= */
+
+let token = '';
+let currentDeviceId = null;
+let loop = {on:false, in:null, out:null};
+let mediaRecorder, recordedBlobs = [];
+let micStream, audioCtx, inputNode, effectNodes = {};
+let meterInterval, meterFill;
+let midiAccess = null, midiOut = null;
+
+// UI refs
+const tokenInput = document.getElementById('spotifyToken');
+const deviceSelect = document.getElementById('deviceSelect');
+const deviceStatus = document.getElementById('deviceStatus');
+const trackTitle = document.getElementById('trackTitle');
+const trackArtist = document.getElementById('trackArtist');
+const playBtn = document.getElementById('playBtn');
+const loopBtn = document.getElementById('loopBtn');
+const loopInfo = document.getElementById('loopInfo');
+const recStatus = document.getElementById('recStatus');
+const tempoVal = document.getElementById('tempoVal');
+meterFill = document.getElementById('meterFill');
+
+tokenInput.addEventListener('change', () => {
+  token = tokenInput.value.trim();
+  if(token) { fetchDevices(); updateStatus('Token set — fetching devices...'); }
+});
+
+function updateStatus(msg){ deviceStatus.textContent = msg; }
+
+// --- Spotify API helpers ---
+// Minimal requests: set token in header, no PKCE flow here (paste token method).
+async function fetchDevices(){
+  if(!token) return alert('Paste Spotify access token first.');
+  try{
+    let res = await fetch('https://api.spotify.com/v1/me/player/devices', {
+      headers:{ Authorization: 'Bearer ' + token }
+    });
+    if(res.status === 401) return alert('Spotify token invalid/expired. Get a fresh token.');
+    let data = await res.json();
+    deviceSelect.innerHTML = '<option value="">— choose device —</option>';
+    (data.devices || []).forEach(d=>{
+      const opt = document.createElement('option');
+      opt.value = d.id;
+      opt.textContent = d.name + (d.is_active ? ' (active)' : '');
+      deviceSelect.appendChild(opt);
+      if(d.is_active) { deviceSelect.value = d.id; currentDeviceId = d.id; deviceStatus.textContent = 'Active: ' + d.name; }
+    });
+  }catch(e){ console.error(e); alert('Could not fetch devices — check token and network.'); }
+}
+
+deviceSelect.addEventListener('change', ()=>{ currentDeviceId = deviceSelect.value; });
+
+// Playback controls via Spotify Web API (works if device is on same account)
+async function api(path, method='GET', body=null){
+  if(!token) return alert('Paste Spotify access token in the token field.');
+  const opts = { method, headers: { Authorization: 'Bearer ' + token, 'Content-Type':'application/json' } };
+  if(body) opts.body = JSON.stringify(body);
+  const res = await fetch('https://api.spotify.com/v1' + path, opts);
+  if(res.status>=400){ console.warn('Spotify API', res.status); }
+  try { return await res.json(); } catch(e){ return {}; }
+}
+
+async function playPause(){
+  // toggle by checking currently playing
+  const status = await api('/me/player');
+  if(status && status.is_playing){
+    await api('/me/player/pause', 'PUT');
+    playBtn.textContent = '▶ Play / Pause';
+  } else {
+    await api('/me/player/play', 'PUT', { device_ids: currentDeviceId ? [currentDeviceId] : undefined });
+    playBtn.textContent = '⏸️ Pause';
+  }
+  updateCurrentlyPlaying();
+}
+
+async function nextTrack(){ await api('/me/player/next', 'POST'); setTimeout(updateCurrentlyPlaying,600); }
+async function prevTrack(){ await api('/me/player/previous', 'POST'); setTimeout(updateCurrentlyPlaying,600); }
+
+async function transferPlayback(){
+  if(!currentDeviceId) return alert('Select a device or open Spotify on the phone and use this device name.');
+  await api('/me/player', 'PUT', { "device_ids":[currentDeviceId], "play": true });
+  updateStatus('Transferred playback.');
+  setTimeout(updateCurrentlyPlaying,700);
+}
+
+async function setVolume(v){
+  if(!currentDeviceId) return;
+  await api(`/me/player/volume?volume_percent=${v}`, 'PUT');
+}
+
+// Update currently playing metadata
+async function updateCurrentlyPlaying(){
+  const status = await api('/me/player/currently-playing');
+  if(status && status.item){
+    trackTitle.textContent = status.item.name;
+    trackArtist.textContent = status.item.artists.map(a=>a.name).join(', ');
+  } else {
+    trackTitle.textContent = '— Not playing —';
+    trackArtist.textContent = '';
+  }
+}
+
+// --- Loop controls (local) ---
+function setLoopIn(){
+  loop.in = Date.now() / 1000; // using epoch as placeholder for real track position; better mapping requires device position_ms via Spotify
+  updateLoopInfo();
+}
+function setLoopOut(){
+  loop.out = Date.now() / 1000;
+  updateLoopInfo();
+}
+function toggleLoop(){
+  loop.on = !loop.on;
+  loopBtn.textContent = loop.on ? 'Loop On' : 'Loop Off';
+  updateLoopInfo();
+}
+function clearLoop(){ loop = {on:false, in:null, out:null}; loopBtn.textContent = 'Loop Off'; updateLoopInfo(); }
+function updateLoopInfo(){
+  let t = 'Loop: ';
+  if(!loop.in || !loop.out) t += 'in/out not set';
+  else t += `${(loop.out-loop.in).toFixed(2)}s (${loop.in.toFixed(0)} → ${loop.out.toFixed(0)})`;
+  if(loop.on) t += ' (active)';
+  loopInfo.textContent = t;
+}
+
+// Note: to actually reposition Spotify playback to a given time you'd need to call /seek with ms value returned by /player currently-playing's progress_ms.
+// Here we present the UI for in/out and guidance for manual mapping.
+
+
+// --- Recording (mic) ---
+async function startStopRecord(){
+  if(mediaRecorder && mediaRecorder.state === 'recording'){ stopRecord(); return; }
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    return alert('Microphone not available in this browser.');
+  }
+  try{
+    micStream = await navigator.mediaDevices.getUserMedia({ audio:true });
+    recordedBlobs = [];
+    mediaRecorder = new MediaRecorder(micStream);
+    mediaRecorder.ondataavailable = e => { if(e.data && e.data.size>0) recordedBlobs.push(e.data); };
+    mediaRecorder.onstop = ()=> { recStatus.textContent = 'Recording stopped — clips saved in memory'; };
+    mediaRecorder.start();
+    recStatus.textContent = 'Recording...';
+    document.getElementById('recBtn').textContent = '■ Stop';
+    // start meter
+    startMeter(micStream);
+    // attach to WebAudio if effects are toggled
+    setupWebAudio(micStream);
+  }catch(e){ console.error(e); alert('Could not access microphone / interface: ' + e.message); }
+}
+
+function stopRecord(){
+  if(mediaRecorder && mediaRecorder.state === 'recording') mediaRecorder.stop();
+  if(micStream){ micStream.getTracks().forEach(t=>t.stop()); micStream = null; }
+  recStatus.textContent = 'Not recording';
+  document.getElementById('recBtn').textContent = '● Record';
+  stopMeter();
+  teardownWebAudio();
+}
+
+function downloadLast(){
+  if(!recordedBlobs || recordedBlobs.length===0) return alert('No recording found.');
+  const blob = new Blob(recordedBlobs, { type:'audio/webm' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.style.display='none'; a.href=url; a.download='jam-session.webm'; document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); }, 1000);
+}
+
+// --- Metronome ---
+let metroInterval = null;
+function toggleMetronome(){
+  if(metroInterval){ stopMetronome(); } else { startMetronome(); }
+}
+function startMetronome(){
+  const bpm = Number(document.getElementById('tempo').value);
+  const period = 60000 / bpm;
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  metroInterval = setInterval(()=>{ clickMetro(ctx); }, period);
+  document.getElementById('metroBtn').textContent = 'Metronome On';
+}
+function stopMetronome(){ clearInterval(metroInterval); metroInterval=null; document.getElementById('metroBtn').textContent='Metronome Off'; }
+function clickMetro(ctx){
+  const o = ctx.createOscillator(); const g = ctx.createGain();
+  o.type='square'; o.frequency.value=1000; g.gain.value=0.2;
+  o.connect(g); g.connect(ctx.destination);
+  o.start(); setTimeout(()=>{ o.stop(); }, 80);
+}
+function setTempo(v){ tempoVal.textContent = v; if(metroInterval){ stopMetronome(); startMetronome(); } }
+
+// --- WebAudio effects (applied to mic input) ---
+function setupWebAudio(stream){
+  if(audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  inputNode = audioCtx.createMediaStreamSource(stream);
+  // create nodes
+  const dist = audioCtx.createWaveShaper();
+  const delay = audioCtx.createDelay();
+  const wah = audioCtx.createBiquadFilter();
+  wah.type = 'bandpass'; wah.frequency.value = 800;
+  delay.delayTime.value = Number(document.getElementById('delayTime').value)/1000;
+  // destination
+  const out = audioCtx.createMediaStreamDestination();
+  inputNode.connect(dist);
+  dist.connect(delay);
+  delay.connect(wah);
+  wah.connect(audioCtx.destination); // headphone playback
+  // store
+  effectNodes = { dist, delay, wah, out };
+  updateEffects();
+}
+function teardownWebAudio(){
+  if(audioCtx){ audioCtx.close(); audioCtx=null; effectNodes={}; }
+}
+function updateEffects(){
+  if(!audioCtx || !effectNodes.dist) return;
+  const dOn = document.getElementById('fxDist').checked;
+  const delayOn = document.getElementById('fxDelay').checked;
+  const wahOn = document.getElementById('fxWah').checked;
+  // dist curve
+  const amt = Number(document.getElementById('distAmt').value);
+  effectNodes.dist.curve = makeDistortionCurve(amt*400);
+  effectNodes.dist.oversample = '4x';
+  // delay
+  effectNodes.delay.delayTime.value = Number(document.getElementById('delayTime').value)/1000;
+  // connect chain based on toggles (simple)
+  inputNode.disconnect();
+  let node = inputNode;
+  if(dOn){ node.connect(effectNodes.dist); node = effectNodes.dist; }
+  if(delayOn){ node.disconnect(); node.connect(effectNodes.delay); node = effectNodes.delay; }
+  if(wahOn){ node.disconnect(); node.connect(effectNodes.wah); node = effectNodes.wah; }
+  node.connect(audioCtx.destination);
+  // if wah automatic, modulate center freq
+  if(wahOn){ startWah(); } else { stopWah(); }
+}
+
+function makeDistortionCurve(k) {
+  const n_samples = 44100, curve = new Float32Array(n_samples);
+  const deg = Math.PI/180;
+  for (let i = 0; i < n_samples; ++i) {
+    const x = i * 2 / n_samples - 1;
+    curve[i] = (3 + k) * x * 20 * deg / (Math.PI + k * Math.abs(x));
+  }
+  return curve;
+}
+let wahTimer = null;
+function startWah(){
+  stopWah();
+  const speed = Number(document.getElementById('wahSpeed').value);
+  wahTimer = setInterval(()=> {
+    if(!effectNodes.wah) return;
+    const t = (Date.now()/1000) * speed;
+    const freq = 300 + Math.abs(Math.sin(t))*2500;
+    effectNodes.wah.frequency.setValueAtTime(freq, audioCtx.currentTime);
+  }, 40);
+}
+function stopWah(){ if(wahTimer){ clearInterval(wahTimer); wahTimer=null; } }
+
+function setPitch(v){
+  // Placeholder: pitch shift of Spotify playback not supported. This can affect local playback via WebAudio (not implemented fully).
+  alert('Pitch shift affects only local recordings / monitoring — Spotify playback cannot be pitch-shifted by this page.');
+}
+
+/* --- Input meter (visual) --- */
+function startMeter(stream){
+  if(!stream) return;
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const source = ctx.createMediaStreamSource(stream);
+  const analyser = ctx.createAnalyser();
+  analyser.fftSize = 256; source.connect(analyser);
+  const data = new Uint8Array(analyser.frequencyBinCount);
+  meterInterval = setInterval(()=>{
+    analyser.getByteFrequencyData(data);
+    let sum = 0; for(let i=0;i<data.length;i++) sum += data[i];
+    const avg = sum / data.length;
+    const pct = Math.min(100, Math.max(0, (avg/128)*100));
+    meterFill.style.width = pct + '%';
+  }, 120);
+}
+function stopMeter(){ if(meterInterval){ clearInterval(meterInterval); meterInterval=null; meterFill.style.width='0%'; } }
+
+/* --- MIDI output template (WebMIDI) --- */
+async function initMIDI(){
+  if(!navigator.requestMIDIAccess) return alert('This browser does not support WebMIDI (iOS Safari has limited support).');
+  try{
+    midiAccess = await navigator.requestMIDIAccess();
+    const outs = Array.from(midiAccess.outputs.values());
+    const sel = document.getElementById('midiOuts');
+    sel.innerHTML = '<option value="">— choose MIDI out —</option>';
+    outs.forEach(o=>{ const opt=document.createElement('option'); opt.value=o.id; opt.textContent=o.name; sel.appendChild(opt); });
+    document.getElementById('midiStatus').textContent = 'MIDI enabled';
+    sel.addEventListener('change', ()=>{ midiOut = midiAccess.outputs.get(sel.value); });
+  }catch(e){ alert('Could not enable MIDI: ' + e); }
+}
+
+function sendMidi(cmdArray){
+  if(!midiOut) return alert('Select a MIDI output first.');
+  midiOut.send(cmdArray);
+}
+function sendMidiLoopIn(){ // example: send CC 20 value 127
+  sendMidi([0xB0, 20, 127]);
+}
+function sendMidiLoopOut(){ sendMidi([0xB0, 21, 127]); }
+function sendMidiRecord(){ sendMidi([0xB0, 22, 127]); }
+
+/* --- Inspiration mode --- */
+function shufflePlay(){
+  // quick: shuffle user's currently playing device via API (this only toggles shuffle)
+  api('/me/player/shuffle?state=true', 'PUT');
+  alert('Shuffle turned on — open Spotify to play a track or press Play here.');
+}
+function randomCue(){
+  alert('Random cue: Jump to chorus (if you set loop in/out you can use them). This is a visual helper on phone.');
+}
+
+/* --- Utility / presets --- */
+const presets = [
+  {name:'Clean', dist:0, delay:0.12, wah:false},
+  {name:'Crunch', dist:0.6, delay:0.08, wah:false},
+  {name:'Lead', dist:0.85, delay:0.18, wah:true}
+];
+function loadPreset(i){
+  const p = presets[i];
+  if(!p) return;
+  document.getElementById('fxDist').checked = p.dist > 0;
+  document.getElementById('distAmt').value = p.dist;
+  document.getElementById('fxDelay').checked = p.delay > 0;
+  document.getElementById('delayTime').value = p.delay*1000;
+  document.getElementById('fxWah').checked = !!p.wah;
+  updateEffects();
+}
+function savePreset(){
+  const p = {
+    name: prompt('Name the preset','My Preset') || 'My Preset',
+    dist: Number(document.getElementById('distAmt').value),
+    delay: Number(document.getElementById('delayTime').value)/1000,
+    wah: document.getElementById('fxWah').checked
+  };
+  presets.push(p);
+  alert('Preset saved locally (in-memory for this session).');
+}
+
+/* --- periodic metadata updater --- */
+setInterval(()=>{ if(token) updateCurrentlyPlaying(); }, 8000);
+
+</script>
+</body>
+</html>
